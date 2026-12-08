@@ -147,7 +147,7 @@ const BADGE = { STOP: "STOP", MANUAL: "MANUAL", PUMP: "SPRAY", LOCKED: "LOCKED",
   RECALL: "AIM", SEARCH: "SCAN", RADAR: "SCAN", HOLD: "" };
 const PHASE = { radar: "quét radar", track: "bám lửa", recall: "quay lại chỗ lửa cũ", search: "quét hẹp quanh chỗ cũ" };
 const SERVO_MODE = { radar: "radar", track: "bám", hold: "đứng yên", search: "quét hẹp" };
-const DEFAULT_TILT_LIMITS = [80, 90];
+const DEFAULT_TILT_LIMITS = [80, 120];
 
 function online() { return status && status.updatedAt && serverNow() - status.updatedAt < 6000; }
 

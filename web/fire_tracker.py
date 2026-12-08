@@ -66,14 +66,14 @@ BUZZER_ACTIVE_HIGH = True  # Còi chủ động / module còi kích mức CAO. M
 
 # Thang góc servo 0°..180° (90° = chính giữa)
 PAN_MIN, PAN_MAX = 0, 180       # Giới hạn góc servo ngang (độ)
-TILT_MIN, TILT_MAX = 80, 90     # Giới hạn góc servo dọc: chỉ trong 80°..90°
+TILT_MIN, TILT_MAX = 80, 120    # Giới hạn góc servo dọc: chỉ trong 80°..120°
 PAN_HOME, TILT_HOME = 90, 90    # Góc ban đầu: khởi động/thoát chương trình đều quay về đây
                                 # (TILT_HOME phải nằm trong TILT_MIN..TILT_MAX)
 TILT_HOME = min(max(TILT_HOME, TILT_MIN), TILT_MAX)   # an toàn: ép HOME vào trong giới hạn
 HOME_SETTLE = 0.6               # Thời gian chờ (giây) cho servo quay tới góc ban đầu
 
 PAN_DIR = -1           # Đảo chiều nếu servo xoay ngược hướng lửa (1 hoặc -1)
-TILT_DIR = -1
+TILT_DIR = 1           # Đã đảo 08/12: -1 làm lửa ở trên thì TILT đi xuống
 
 # ===================== CẤU HÌNH CAMERA =====================
 FRAME_W, FRAME_H = 320, 240   # Độ phân giải camera (nhỏ = nhanh)
