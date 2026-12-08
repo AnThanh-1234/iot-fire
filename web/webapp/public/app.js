@@ -147,6 +147,7 @@ const BADGE = { STOP: "STOP", MANUAL: "MANUAL", PUMP: "SPRAY", LOCKED: "LOCKED",
   RECALL: "AIM", SEARCH: "SCAN", RADAR: "SCAN", HOLD: "" };
 const PHASE = { radar: "quét radar", track: "bám lửa", recall: "quay lại chỗ lửa cũ", search: "quét hẹp quanh chỗ cũ" };
 const SERVO_MODE = { radar: "radar", track: "bám", hold: "đứng yên", search: "quét hẹp" };
+const DEFAULT_TILT_LIMITS = [80, 90];
 
 function online() { return status && status.updatedAt && serverNow() - status.updatedAt < 6000; }
 
@@ -244,7 +245,7 @@ function drawRadar(s, on) {
     const [x, y] = pt(h[0], 92); const o = Math.max(0.25, 1 - h[2] / 120);
     return `<circle cx="${x}" cy="${y}" r="5" class="r-hot" style="opacity:${o}"/>`;
   }).join("");
-  const tl = s.tilt_limits || [0, 10], span = tl[1] - tl[0] || 1;
+  const tl = s.tilt_limits || DEFAULT_TILT_LIMITS, span = tl[1] - tl[0] || 1;
   const tp = typeof s.tilt === "number" ? (100 * (s.tilt - tl[0])) / span : 0;
   $("tiltFill").style.width = Math.max(0, Math.min(100, tp)) + "%";
   const tt = typeof s.tilt_target === "number" ? (100 * (s.tilt_target - tl[0])) / span : tp;
@@ -360,7 +361,7 @@ document.querySelectorAll(".jog").forEach((b) => b.addEventListener("click", () 
 // thanh trượt PAN / TILT: kéo xong mới gửi "goto"; trong lúc kéo + 1,5 s sau không ghi đè bằng số của Pi
 let axisBusy = false, axisHold = 0;
 function syncAxes(s) {
-  const pl = s.pan_limits || [0, 180], tl = s.tilt_limits || [0, 10];
+  const pl = s.pan_limits || [0, 180], tl = s.tilt_limits || DEFAULT_TILT_LIMITS;
   $("panS").min = pl[0]; $("panS").max = pl[1];
   $("tiltS").min = tl[0]; $("tiltS").max = tl[1];
   if (axisBusy || Date.now() - axisHold < 1500) return;

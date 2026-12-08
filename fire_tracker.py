@@ -4,7 +4,7 @@
 Robot chữa cháy tự động - Raspberry Pi + YOLOv5 (bản tối ưu)
 -------------------------------------------------------------
 - Webcam phát hiện lửa bằng YOLOv5 (model lửa tự tải về)
-- 2 servo Pan (GPIO 23) / Tilt (GPIO 18) xoay để đưa ngọn lửa vào tâm khung hình
+- 2 servo Pan (GPIO 12, chân 32) / Tilt (GPIO 13, chân 33) xoay để đưa ngọn lửa vào tâm khung hình
 - (Tùy chọn --pump) Khi khóa mục tiêu -> bật relay (GPIO 14) kích máy bơm 365
 
 Tối ưu cho Raspberry Pi:
@@ -14,7 +14,7 @@ Tối ưu cho Raspberry Pi:
 - Camera chụp 320x240 MJPG -> giảm tải giải mã/vẽ
 
 Chuyển động servo:
-- Không thấy lửa: servo ngang quét RADAR qua lại 0°..180°, servo dọc về 90°
+- Không thấy lửa: servo ngang quét RADAR qua lại 0°..180°, servo dọc về 10°
 - Thấy lửa: dừng radar, bám lửa. Servo do luồng riêng 50Hz điều khiển, trượt mượt
   tới góc đích; có vùng chồng lấn (hysteresis) + lọc mượt hướng lửa để chống giật
 - AI (YOLO ~4 FPS) chạy ở luồng riêng chỉ để phát hiện/xác nhận lửa; giữa các lần AI,
@@ -49,15 +49,15 @@ import cv2
 import numpy as np
 
 # ===================== CẤU HÌNH PHẦN CỨNG =====================
-PAN_PIN = 23          # Servo trục ngang
-TILT_PIN = 24         # Servo trục dọc
+PAN_PIN = 12          # Servo trục ngang (chân vật lý 32) - cùng chân với --servo hwpwm
+TILT_PIN = 13         # Servo trục dọc (chân vật lý 33) - cùng chân với --servo hwpwm
 RELAY_PIN = 14        # IN của relay máy bơm
 RELAY_ACTIVE_HIGH = False   # Đa số module relay 5V kích mức THẤP -> False. Relay kích mức CAO -> True
 
 # Thang góc servo 0°..180° (90° = chính giữa)
 PAN_MIN, PAN_MAX = 0, 180       # Giới hạn góc servo ngang (độ)
-TILT_MIN, TILT_MAX = 0, 10      # Giới hạn góc servo dọc: chỉ trong 0°..10°
-PAN_HOME, TILT_HOME = 90, 5     # Góc ban đầu: khởi động/thoát chương trình đều quay về đây
+TILT_MIN, TILT_MAX = 80, 90     # Giới hạn góc servo dọc: chỉ trong 80°..90°
+PAN_HOME, TILT_HOME = 90, 90    # Góc ban đầu: khởi động/thoát chương trình đều quay về đây
                                 # (TILT_HOME phải nằm trong TILT_MIN..TILT_MAX)
 TILT_HOME = min(max(TILT_HOME, TILT_MIN), TILT_MAX)   # an toàn: ép HOME vào trong giới hạn
 HOME_SETTLE = 0.6               # Thời gian chờ (giây) cho servo quay tới góc ban đầu
@@ -195,6 +195,16 @@ class HwPwmServo:
         self.pwm = HardwarePWM(pwm_channel=channel, hz=50, chip=chip)
         self.pwm.start(self._duty(angle))
         self.running = True
+        # Chạy script dùng gpiozero trên GPIO 12/13 (vd servo_test) xong, chân bị trả về INPUT
+        # -> PWM vẫn chạy nhưng KHÔNG ra chân, servo đứng im. Nối lại chân vào PWM (ALT0) mỗi lần chạy.
+        pin = {0: 12, 1: 13}.get(channel)
+        if pin is not None:
+            try:
+                subprocess.run(["pinctrl", "set", str(pin), "a0"], check=True, timeout=3,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception as e:
+                print(f"[HW] Không đặt được GPIO {pin} về chế độ PWM ({e}). "
+                      f"Nếu servo đứng im: chạy 'pinctrl set {pin} a0' hoặc reboot.")
 
     @staticmethod
     def _duty(angle):
@@ -264,7 +274,7 @@ class Hardware:
                 kw = dict(min_pulse_width=0.5 / 1000, max_pulse_width=2.5 / 1000)
                 if factory:
                     kw["pin_factory"] = factory
-                # initial_angle = góc HOME -> vừa cấp xung là servo quay thẳng về 90°
+                # initial_angle = góc HOME của từng trục ngay khi cấp xung
                 self.servos["pan"] = AngularServo(PAN_PIN, min_angle=0, max_angle=180,
                                                   initial_angle=PAN_HOME, **kw)
                 self.servos["tilt"] = AngularServo(TILT_PIN, min_angle=0, max_angle=180,
@@ -348,7 +358,9 @@ class Hardware:
         for axis, (lo0, hi0) in (("pan", (PAN_MIN, PAN_MAX)), ("tilt", (TILT_MIN, TILT_MAX))):
             if axis in saved:
                 lo, hi = saved[axis]
-                self.limits[axis] = [max(lo0, float(lo)), min(hi0, float(hi))]
+                lo, hi = max(lo0, float(lo)), min(hi0, float(hi))
+                if lo <= hi:
+                    self.limits[axis] = [lo, hi]
         print(f"[CẤN] Nạp giới hạn đã học từ {os.path.basename(LIMITS_FILE)}: "
               f"PAN {self.limits['pan'][0]:.0f}°..{self.limits['pan'][1]:.0f}° | "
               f"TILT {self.limits['tilt'][0]:.0f}°..{self.limits['tilt'][1]:.0f}°")
@@ -534,7 +546,7 @@ class Hardware:
             self.attached[axis] = False
 
     def go_home(self, why):
-        """Đưa cả 2 servo về góc ban đầu (90°) ngay lập tức và chờ servo quay tới nơi."""
+        """Đưa cả 2 servo về góc ban đầu và chờ servo quay tới nơi."""
         # Góc HOME luôn nằm trong giới hạn đang dùng (kể cả giới hạn đã học khi bị cấn)
         home = {"pan": float(np.clip(PAN_HOME, *self.limits["pan"])),
                 "tilt": float(np.clip(TILT_HOME, *self.limits["tilt"]))}

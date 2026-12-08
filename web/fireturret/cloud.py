@@ -259,6 +259,7 @@ class CloudBridge:
         self._to_delete: "queue.Queue[str]" = queue.Queue()
         self._seen_cmds: set[str] = set()
         self._viewers: dict = {}
+        self._viewer_seen: dict = {}    # id -> (ts web ghi, luc Pi NHAN theo dong ho may nay)
         self._level: Optional[int] = None
         self._alarm_lock = threading.Lock()
         self._seen_now = False
@@ -318,6 +319,16 @@ class CloudBridge:
     def on_control(self, data) -> None:
         data = data or {}
         self._viewers = data.get("viewers") or {}
+        # Ghi lai LUC PI NHAN moi lan web lam moi "dang xem" (30 s/lan). Khong so ts cua web
+        # (gio may chu) voi dong ho Pi: Pi khong co pin giu gio, mang chan NTP -> lech vai phut
+        # -> truoc day Pi tuong 0 nguoi xem va KHONG gui anh.
+        mono = time.monotonic()
+        seen = {}
+        for vid, v in self._viewers.items():
+            ts = v.get("ts") if isinstance(v, dict) else v
+            old = self._viewer_seen.get(vid)
+            seen[vid] = old if old and old[0] == ts else (ts, mono)
+        self._viewer_seen = seen
         settings = data.get("settings") or {}
         if hasattr(self.app, "on_settings"):
             self.app.on_settings(settings)       # chuong trinh khac (vd fire_tracker) tu xu ly
@@ -367,13 +378,9 @@ class CloudBridge:
 
     # ------------------------------------------------------------------
     def _viewer_count(self) -> int:
-        now = _now_ms()
-        n = 0
-        for v in self._viewers.values():
-            ts = v.get("ts") if isinstance(v, dict) else v
-            if isinstance(ts, (int, float)) and abs(now - ts) < 90_000:
-                n += 1
-        return n
+        """So tab dang xem: web lam moi 30 s/lan; khong thay lam moi trong 90 s -> coi nhu da dong."""
+        now = time.monotonic()
+        return sum(1 for _, t in self._viewer_seen.values() if now - t < 90.0)
 
     def _worker(self) -> None:
         while not self.stop.is_set():

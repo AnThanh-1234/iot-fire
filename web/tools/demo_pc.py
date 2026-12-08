@@ -36,9 +36,9 @@ def fire_world(t):
     """(pan, tilt) của ngọn lửa trong thế giới giả, hoặc None nếu không cháy."""
     k = (t - T0) % 120
     if 10 <= k < 47 or 50 <= k < 60:
-        return 50.0 + 4 * np.sin(k / 3), 6.0
+        return 50.0 + 4 * np.sin(k / 3), 86.0
     if 85 <= k < 88:
-        return 140.0, 4.0
+        return 140.0, 84.0
     return None
 
 
@@ -65,7 +65,7 @@ class FakeCamera:
 
     def _render(self):
         hw = HW.get("hw")
-        pan, tilt = hw.get_angles() if hw else (90.0, 5.0)
+        pan, tilt = hw.get_angles() if hw else (ft.PAN_HOME, ft.TILT_HOME)
         x0 = int(min(max(pan * self.px, 0), self.W - self.w))
         g = self.wall[:, x0:x0 + self.w]
         img = cv2.merge([g, (g * 0.95).astype(np.uint8), (g * 0.9).astype(np.uint8)])

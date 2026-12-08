@@ -87,7 +87,7 @@ bash scripts/run.sh --servo hwpwm
 | | |
 |---|---|
 | **Tự động** | Như bản gốc: quét radar 0–180°, thấy lửa thì bám bằng PID, khoá mục tiêu, và phun nếu bật “tự phun” |
-| **Điều khiển tay** | Xoay bằng nút ◀▶▲▼ hoặc thanh trượt PAN/TILT; ⌂ đưa vòi về 90°/5°. **Giữ** nút để phun; mất mạng thì bơm tự tắt sau 1,5 s |
+| **Điều khiển tay** | Xoay bằng nút ◀▶▲▼ hoặc thanh trượt PAN/TILT (TILT mặc định 80°–90°), ⌂ đưa vòi về PAN 90° / TILT 90° theo giới hạn đang dùng. **Giữ** nút để phun. Mất mạng thì bơm tự tắt sau 1,5 s |
 | **Dừng / DỪNG KHẨN** | Servo đứng yên, bơm tắt. AI vẫn chạy và vẫn báo cháy |
 | **Độ mạnh** | Relay chỉ có bật/tắt, nên dưới 100% là phun ngắt quãng theo chu kỳ 2 s (30% = phun 0,6 s rồi nghỉ 1,4 s) |
 | **Thông số** | Trạng thái, độ tin cậy AI, khoá x/8, hướng lửa, góc servo hiện tại → đích, chỗ từng có lửa, thời gian bơm, FPS, nhiệt độ CPU, radar hướng vòi, nhật ký 40 dòng |
@@ -122,7 +122,7 @@ Mở http://localhost:5055 rồi đăng nhập bằng `demo@fireturret.test` / `
 
 ## Chân GPIO (như bản gốc)
 
-PAN = GPIO 23, TILT = GPIO 24 (với `--servo hwpwm` thì là GPIO 12/13). Relay bơm = GPIO 14, kích mức thấp (`RELAY_ACTIVE_HIGH = False`).
+PAN = GPIO 12 (chân 32), TILT = GPIO 13 (chân 33), cả khi chạy thường lẫn `--servo hwpwm`. Còi = GPIO 18 (chân 12). Relay bơm = GPIO 27.
 Có web app thì relay luôn được khởi tạo (bơm vẫn tắt), để chế độ tay bật được bơm.
 
 ## Hạn mức miễn phí (gói Spark)
