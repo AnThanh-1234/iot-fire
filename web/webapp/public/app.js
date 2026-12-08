@@ -1,6 +1,6 @@
 // Bảng điều khiển vòi phun chữa cháy — Firebase Auth + Realtime Database + Cloud Messaging.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, signOut }
+import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase, connectDatabaseEmulator, ref, onValue, push, set, remove, serverTimestamp,
   onDisconnect, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -66,6 +66,21 @@ $("loginForm").addEventListener("submit", async (e) => {
     $("loginErr").textContent = /invalid|wrong|not-found|credential/.test(err.code || "")
       ? "Sai email hoặc mật khẩu." : "Lỗi đăng nhập: " + (err.code || err.message);
   }
+});
+$("forgotPw").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  $("loginErr").textContent = ""; $("loginMsg").textContent = "";
+  if (!email) { $("loginErr").textContent = "Nhập email trước rồi bấm Quên mật khẩu."; $("email").focus(); return; }
+  const btn = $("forgotPw"); btn.disabled = true;
+  try {
+    auth.languageCode = "vi";
+    await sendPasswordResetEmail(auth, email, { url: location.origin + location.pathname });
+    $("loginMsg").textContent = `Nếu ${email} đã được cấp tài khoản, thư đặt mật khẩu mới đã được gửi tới đó. Xem cả mục Spam.`;
+  } catch (err) {
+    $("loginErr").textContent = /invalid-email/.test(err.code || "") ? "Email không hợp lệ."
+      : /too-many/.test(err.code || "") ? "Gửi quá nhiều lần, thử lại sau ít phút."
+      : "Không gửi được thư: " + (err.code || err.message);
+  } finally { setTimeout(() => { btn.disabled = false; }, 30000); }
 });
 $("logout").addEventListener("click", async () => { await leaveViewer(); await signOut(auth); });
 
