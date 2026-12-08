@@ -11,7 +11,7 @@
             "$cid": {
               ".write": "auth != null && root.child('members').child(auth.uid).val() === true && !data.exists() && newData.exists()",
               ".validate": "newData.hasChildren(['cmd', 'ts', 'by']) && newData.child('ts').val() === now && newData.child('by').val() === auth.uid",
-              "cmd": { ".validate": "newData.isString() && newData.val().matches(/^(auto|manual|estop|jog|goto|home|spray_hold|spray_stop|arm|disarm|reset)$/)" },
+              "cmd": { ".validate": "newData.isString() && newData.val().matches(/^(auto|manual|estop|jog|goto|home|spray_hold|spray_stop|buzzer_off|arm|disarm|reset)$/)" },
               "ts": { ".validate": true },
               "by": { ".validate": true },
               "args": {

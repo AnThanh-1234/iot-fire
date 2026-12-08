@@ -276,6 +276,9 @@ class CloudBridge:
             self._seen_now = seen
             for a in self.alarm.update(now, seen):
                 self.app.events.add("alarm_" + a.kind, incident=a.incident, **a.info)
+                hook = getattr(self.app, "on_alarm", None)
+                if hook:
+                    hook(a)                          # vd fire_tracker: bat/tat coi tai cho
                 if a.kind == "fire" and self.app.on_alarm_snapshot:
                     a.info["image"] = self.app.on_alarm_snapshot()
                 self._actions.put(a)

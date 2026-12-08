@@ -62,6 +62,7 @@ h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: v
 .alarm-text { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .alarm-bar.fire strong { color: #ff8080; font-size: 17px; }
 .alarm-bar.pending strong { color: var(--amber); }
+.alarm-bar .buzzer-off { justify-self: start; font-weight: 700; }
 .meter { height: 6px; background: rgba(255,255,255,.1); border-radius: 9px; overflow: hidden; }
 .meter > div { height: 100%; width: 0; background: var(--amber); transition: width .4s linear; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,77,77,.12); } }

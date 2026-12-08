@@ -170,7 +170,7 @@ function render() {
   $("modeNote").textContent = !on ? "" : mode === "auto"
     ? (s.auto_pump ? "Tự động: quét radar → bám lửa → khoá mục tiêu → phun." : "Tự động: quét radar và bám lửa, nhưng KHÔNG phun vì “tự phun” đang tắt.")
     : mode === "manual" ? "Điều khiển tay: AI vẫn chạy và vẫn báo cháy, nhưng servo không tự bám lửa."
-    : "Đã dừng: servo đứng yên, bơm tắt. AI vẫn chạy và vẫn báo cháy.";
+    : "Đã dừng: servo đứng yên, bơm tắt, còi tắt. AI vẫn chạy và vẫn báo cháy.";
   if (on && s.pump_hw === false && !s.sim) $("modeNote").textContent += " Pi đang chạy không có relay bơm.";
 
   const manual = on && mode === "manual";
@@ -255,7 +255,13 @@ function drawRadar(s, on) {
 function renderAlarm() {
   const s = status || {};
   const bar = $("alarmBar");
-  if (!online() || !s.alarm || s.alarm === "IDLE") { bar.hidden = true; return; }
+  // nút “Tắt còi”: chỉ hiện khi Pi báo còi đang kêu (bấm rồi thì ẩn ngay, chờ Pi xác nhận)
+  const buzzing = online() && s.buzzer === true;
+  if (!buzzing) buzzerOffSent = false;
+  $("buzzerOff").hidden = !buzzing;
+  $("buzzerOff").disabled = buzzerOffSent;
+  $("buzzerOff").textContent = buzzerOffSent ? "Đang tắt còi…" : "🔕 Tắt còi";
+  if ((!online() || !s.alarm || s.alarm === "IDLE") && !buzzing) { bar.hidden = true; return; }
   bar.hidden = false;
   if (s.alarm === "PENDING") {
     bar.className = "alarm-bar pending";
@@ -266,7 +272,7 @@ function renderAlarm() {
   } else {
     bar.className = "alarm-bar fire";
     $("alarmTitle").textContent = "🔥 ĐANG CÓ CHÁY";
-    $("alarmSub").textContent = `Sự cố ${s.incident} · vòi: ${s.label || ""}`;
+    $("alarmSub").textContent = `Sự cố ${s.incident} · vòi: ${s.label || ""}${buzzing ? " · 🔔 còi đang kêu" : ""}`;
     $("alarmMeterWrap").hidden = true;
     beepOnce(s.incident);
   }
@@ -327,8 +333,16 @@ document.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click
   const c = b.dataset.cmd;
   if (c === "estop") stopHold();
   send(c);
-  toast(c === "estop" ? "Đã gửi DỪNG" : c === "auto" ? "Chuyển sang tự động" : "Chuyển sang điều khiển tay");
+  toast(c === "estop" ? "Đã gửi DỪNG (tắt bơm + còi)" : c === "auto" ? "Chuyển sang tự động" : "Chuyển sang điều khiển tay");
 }));
+
+let buzzerOffSent = false;
+$("buzzerOff").addEventListener("click", () => {
+  buzzerOffSent = true;
+  send("buzzer_off");
+  toast("Đã gửi lệnh tắt còi");
+  renderAlarm();
+});
 
 $("autoPump").addEventListener("change", (e) => {
   set(ref(db, `${DEV}/control/settings/auto_pump`), e.target.checked)

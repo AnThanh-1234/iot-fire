@@ -51,6 +51,7 @@
   <div id="alarmBar" class="alarm-bar" hidden>
     <div class="alarm-text"><strong id="alarmTitle"></strong><span id="alarmSub"></span></div>
     <div class="meter" id="alarmMeterWrap" hidden><div id="alarmMeter"></div></div>
+    <button id="buzzerOff" class="btn buzzer-off" type="button" hidden>🔕 Tắt còi</button>
   </div>
 
   <main class="layout">
@@ -103,7 +104,7 @@
         </div>
         <label class="switch"><input id="autoPump" type="checkbox"><span class="sw"></span>
           <span><b>Tự phun khi khoá mục tiêu</b><br><span class="muted small">Chỉ dùng ở chế độ tự động. Tắt thì vòi chỉ xoay theo lửa, không phun.</span></span></label>
-        <button class="btn danger wide" data-cmd="estop">DỪNG KHẨN: tắt bơm, servo đứng yên</button>
+        <button class="btn danger wide" data-cmd="estop">DỪNG KHẨN: tắt bơm, tắt còi, servo đứng yên</button>
         <p id="modeNote" class="muted small"></p>
       </div>
 
@@ -169,7 +170,7 @@
           <button id="notifOn" class="btn primary">Bật thông báo trên máy này</button>
           <button id="notifOff" class="btn" hidden>Tắt</button>
         </div>
-        <p class="muted small">Báo khi AI thấy lửa liên tục 5 giây. Mỗi đám cháy chỉ báo một lần, và có thêm một tin “đã hết lửa” khi lửa tắt. Trên iPhone, cần “Thêm vào MH chính” rồi mở trang từ biểu tượng đó (iOS 16.4 trở lên).</p>
+        <p class="muted small">Báo khi AI thấy lửa liên tục 5 giây. Mỗi đám cháy chỉ báo một lần, và có thêm một tin “đã hết lửa” khi lửa tắt. Lúc báo cháy, còi trên vòi cũng kêu cho tới khi bấm “Tắt còi”, bấm “Dừng”, hoặc lửa tắt hẳn. Trên iPhone, cần “Thêm vào MH chính” rồi mở trang từ biểu tượng đó (iOS 16.4 trở lên).</p>
       </div>
     </section>
   </main>

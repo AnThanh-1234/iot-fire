@@ -130,3 +130,48 @@ def test_trang_thai_va_bao_chay_mot_lan():
     assert st["mode"] == "auto" and st["hotspots"] == [[50.0, 6.0, 1]]
     assert st["alarm"] == "ALERTED"
     assert [m["data"]["kind"] for m in sent] == ["fire"]
+
+
+def _bao_chay(link, hw, t, n=70):
+    for _ in range(n):                             # 7 s thay lua lien tuc -> bao chay
+        t += 0.1
+        link.poll(hw, t)
+        link.observe(t, True)
+        link.publish({"state": "TRACK"})
+        link.bridge.step(t)
+    return t
+
+
+def test_coi_bat_khi_bao_chay_tat_bang_nut_web():
+    link, db = _link()
+    hw = _Hw()
+    assert link.buzzer is False
+    t = _bao_chay(link, hw, 0.0)
+    assert link.buzzer is True and db.get("devices/t1/status")["buzzer"] is True
+    _cmd(db, "z1", "buzzer_off")                   # dung duoc ca o che do tu dong
+    link.poll(hw, t)
+    assert link.buzzer is False and link.mode == "auto"
+    t = _bao_chay(link, hw, t)                     # cung su co, lua van chay -> KHONG keu lai
+    assert link.buzzer is False
+
+
+def test_coi_tat_khi_dung_khan_va_khi_het_lua():
+    link, db = _link()
+    hw = _Hw()
+    t = _bao_chay(link, hw, 0.0)
+    assert link.buzzer
+    _cmd(db, "e1", "estop")
+    link.poll(hw, t)
+    assert link.mode == "stop" and link.buzzer is False
+    # su co moi sau khi het lua -> keu lai; het lua du clear_s -> tu tat
+    for _ in range(int(link.cfg.alarm.clear_s * 10) + 5):
+        t += 0.1
+        link.observe(t, False)
+    _cmd(db, "e2", "auto")
+    link.poll(hw, t)
+    t = _bao_chay(link, hw, t)
+    assert link.buzzer
+    for _ in range(int(link.cfg.alarm.clear_s * 10) + 5):
+        t += 0.1
+        link.observe(t, False)
+    assert link.buzzer is False

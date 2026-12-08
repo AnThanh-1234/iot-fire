@@ -62,7 +62,7 @@ PAN_HOME, TILT_HOME = 90, 5     # Góc ban đầu: khởi động/thoát chươn
 TILT_HOME = min(max(TILT_HOME, TILT_MIN), TILT_MAX)   # an toàn: ép HOME vào trong giới hạn
 HOME_SETTLE = 0.6               # Thời gian chờ (giây) cho servo quay tới góc ban đầu
 
-PAN_DIR = 1           # Đảo chiều nếu servo xoay ngược hướng lửa (1 hoặc -1)
+PAN_DIR = -1          # Đảo chiều nếu servo xoay ngược hướng lửa (1 hoặc -1)
 TILT_DIR = -1
 
 # ===================== CẤU HÌNH CAMERA =====================

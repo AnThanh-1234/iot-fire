@@ -4,8 +4,9 @@
 Robot chữa cháy tự động - Raspberry Pi + YOLOv5 (bản tối ưu)
 -------------------------------------------------------------
 - Webcam phát hiện lửa bằng YOLOv5 (model lửa tự tải về)
-- 2 servo Pan (GPIO 23) / Tilt (GPIO 18) xoay để đưa ngọn lửa vào tâm khung hình
-- (Tùy chọn --pump) Khi khóa mục tiêu -> bật relay (GPIO 14) kích máy bơm 365
+- 2 servo Pan (GPIO 23) / Tilt (GPIO 24) xoay để đưa ngọn lửa vào tâm khung hình
+- (Tùy chọn --pump) Khi khóa mục tiêu -> bật relay (GPIO 27) kích máy bơm 365
+- Còi (GPIO 18, chân vật lý 12) kêu khi gửi báo cháy lên web; tắt bằng nút "Tắt còi" / DỪNG
 
 Tối ưu cho Raspberry Pi:
 - Lần chạy đầu tự chuyển model .pt -> .onnx, các lần sau chạy bằng onnxruntime
@@ -60,6 +61,8 @@ PAN_PIN = 23          # Servo trục ngang
 TILT_PIN = 24         # Servo trục dọc
 RELAY_PIN = 27        # IN của relay máy bơm
 RELAY_ACTIVE_HIGH = True   # Đa số module relay 5V kích mức THẤP -> False. Relay kích mức CAO -> True
+BUZZER_PIN = 18           # Còi báo cháy: BCM GPIO 18 = chân vật lý 12 (None = không có còi)
+BUZZER_ACTIVE_HIGH = True  # Còi chủ động / module còi kích mức CAO. Module kích mức THẤP -> False
 
 # Thang góc servo 0°..180° (90° = chính giữa)
 PAN_MIN, PAN_MAX = 0, 180       # Giới hạn góc servo ngang (độ)
@@ -244,6 +247,8 @@ class Hardware:
     def __init__(self, use_pump=False, log=True, backend="auto", trace=None):
         self.sim = False
         self.relay = None
+        self.buzz = None
+        self.buzzer_on = False
         self.log = log
         self.step = 0
         self.servos = {}
@@ -293,6 +298,14 @@ class Hardware:
                 self.relay = OutputDevice(RELAY_PIN, **rkw)
             else:
                 print("[HW] Máy bơm TẮT (chỉ servo theo dõi lửa). Dùng --pump để bật.")
+            if BUZZER_PIN is not None:
+                try:
+                    bkw = dict(active_high=BUZZER_ACTIVE_HIGH, initial_value=False)
+                    if factory:
+                        bkw["pin_factory"] = factory
+                    self.buzz = OutputDevice(BUZZER_PIN, **bkw)
+                except Exception as e:
+                    print(f"[HW] Không khởi tạo được còi GPIO {BUZZER_PIN} ({e}) -> chạy tiếp không có còi.")
         except Exception as e:
             if backend == "hwpwm":
                 raise SystemExit(
@@ -568,12 +581,24 @@ class Hardware:
         if self.relay is not None:
             self.relay.on() if on else self.relay.off()
 
+    def buzzer(self, on):
+        on = bool(on)
+        if on == self.buzzer_on:
+            return
+        self.buzzer_on = on
+        print(f"[CÒI] {'BẬT' if on else 'TẮT'} (GPIO {BUZZER_PIN}{'' if self.buzz is not None else ', giả lập'})")
+        if self.buzz is not None:
+            self.buzz.on() if on else self.buzz.off()
+
     def close(self):
         self.running = False
         self.thread.join(timeout=1.0)
         self.pump(False)
         if self.relay is not None:
             self.relay.close()
+        self.buzzer(False)
+        if self.buzz is not None:
+            self.buzz.close()
         self.go_home("Thoát chương trình")
         if not self.sim:
             for s in self.servos.values():
@@ -1377,7 +1402,8 @@ def main():
                         "PUMP" if spraying else "LOCKED" if locked else "TRACK" if present else
                         "RECALL" if phase == "recall" else "SEARCH" if phase == "search" else
                         "RADAR" if hw.mode == "radar" else "HOLD")
-                link.observe(now, present)
+                link.observe(now, present)            # báo cháy -> link.buzzer = True
+                hw.buzzer(link.buzzer)
                 link.publish({
                     "state": code, "phase": phase, "servo_mode": hw.mode,
                     "pan": round(hw.pan_angle, 1), "tilt": round(hw.tilt_angle, 1),
@@ -1393,7 +1419,7 @@ def main():
                     "pump_on": spraying, "relay_on": hw.pump_on,
                     "pump_s": round(now - pump_start, 1) if spraying else 0, "pump_max": MAX_PUMP_TIME,
                     "cooldown_s": round(max(0.0, cooldown_until - now), 1),
-                    "pump_hw": hw.relay is not None,
+                    "pump_hw": hw.relay is not None, "buzzer_hw": hw.buzz is not None,
                     "cam_fps": round(fps, 1), "ai_fps": round(ai.fps, 1),
                     "servo_backend": hw.backend, "model_backend": detector.backend,
                     "conf_th": args.conf, "imgsz": args.imgsz,

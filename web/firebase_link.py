@@ -49,7 +49,7 @@ from fireturret.cloud import SV_TS, CloudBridge  # noqa: E402
 from fireturret.config import CloudCfg, _merge  # noqa: E402
 
 EMU_PROJECT = "demo-fireturret"
-REMOTE_CMDS = {"auto", "manual", "estop", "jog", "goto", "home", "spray_hold", "spray_stop"}
+REMOTE_CMDS = {"auto", "manual", "estop", "jog", "goto", "home", "spray_hold", "spray_stop", "buzzer_off"}
 
 PULSE_PERIOD = 2.0   # relay không băm xung nhanh được -> "nhẹ" = phun ngắt quãng theo chu kỳ 2 s
 PULSE_MIN_ON = 0.3   # mỗi nhịp mở relay ít nhất 0,3 s
@@ -60,6 +60,7 @@ STATUS_KEYS = (
     "pan_limits", "tilt_limits", "home", "present", "locked", "lock_count", "lock_frames",
     "fire_name", "fire_conf", "fire_pan", "fire_tilt", "hotspots",
     "pump_on", "relay_on", "pump_s", "pump_max", "cooldown_s", "level", "auto_pump", "pump_hw",
+    "buzzer", "buzzer_hw",
     "cam_fps", "ai_fps", "servo_backend", "model_backend", "conf_th", "imgsz", "sim", "cpu_temp", "uptime_s",
 )
 
@@ -138,6 +139,7 @@ class TrackerLink:
         self.mode = "auto"
         self.auto_pump = bool(auto_pump)
         self.level = 100
+        self.buzzer = False            # còi (GPIO 18): bật khi báo cháy, tắt bằng nút web / DỪNG / hết lửa
         self.cmds = queue.Queue()
         self.ctrl = _Ctrl(self)
         self.events = _Events()
@@ -221,6 +223,11 @@ class TrackerLink:
                 name, kw = self.cmds.get_nowait()
             except queue.Empty:
                 return changed
+            if name == "buzzer_off":           # dùng được ở mọi chế độ
+                if self.buzzer:
+                    print("[WEB] Tắt còi theo yêu cầu từ web")
+                self.buzzer = False
+                continue
             if name in ("auto", "manual", "estop"):
                 new = {"auto": "auto", "manual": "manual", "estop": "stop"}[name]
                 self.hold_until = 0.0
@@ -229,10 +236,11 @@ class TrackerLink:
                     self.target = list(hw.get_angles())
                 if name == "estop":
                     hw.pump(False)
+                    self.buzzer = False
                 if new != self.mode or name == "estop":
                     print({"auto": "[WEB] Chuyển sang TỰ ĐỘNG (radar + bám lửa)",
                            "manual": "[WEB] Chuyển sang ĐIỀU KHIỂN TAY",
-                           "stop": "[WEB] DỪNG KHẨN: servo đứng yên, bơm tắt"}[new])
+                           "stop": "[WEB] DỪNG KHẨN: servo đứng yên, bơm tắt, còi tắt"}[new])
                 changed |= new != self.mode
                 self.mode = new
                 continue
@@ -274,11 +282,21 @@ class TrackerLink:
     def observe(self, now, present):
         self.bridge.observe(now, present)
 
+    def on_alarm(self, action):
+        """CloudBridge gọi (trong observe, luồng chính) đúng lúc phát báo cháy / hết cháy."""
+        if action.kind == "fire":
+            self.buzzer = True
+            print(f"[CÒI] BẬT: báo cháy sự cố {action.incident} (tắt bằng nút “Tắt còi” hoặc DỪNG trên web)")
+        elif action.kind == "clear" and self.buzzer:
+            self.buzzer = False
+            print("[CÒI] TẮT: đã hết lửa, sự cố đã đóng")
+
     def publish(self, info):
         now = time.time()
         if now - self._temp_t > 5:
             self._temp_t, self._temp = now, _cpu_temp()
         info = dict(info, kind="tracker", mode=self.mode, auto_pump=self.auto_pump, level=self.level,
+                    buzzer=self.buzzer,
                     sim=self.sim, cpu_temp=self._temp, uptime_s=round(now - self.t0),
                     label=LABEL.get(info.get("state"), info.get("state")))
         self.info = info
