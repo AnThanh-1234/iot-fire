@@ -1,0 +1,53 @@
+{
+  "rules": {
+    "members": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+    "devices": {
+      "$dev": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === true",
+        "control": {
+          "commands": {
+            "$cid": {
+              ".write": "auth != null && root.child('members').child(auth.uid).val() === true && !data.exists() && newData.exists()",
+              ".validate": "newData.hasChildren(['cmd', 'ts', 'by']) && newData.child('ts').val() === now && newData.child('by').val() === auth.uid",
+              "cmd": { ".validate": "newData.isString() && newData.val().matches(/^(auto|manual|estop|jog|goto|home|spray_hold|spray_stop|arm|disarm|reset)$/)" },
+              "ts": { ".validate": true },
+              "by": { ".validate": true },
+              "args": {
+                "$k": { ".validate": "$k.matches(/^(dpan|dtilt|pan|tilt|s)$/) && newData.isNumber()" }
+              },
+              "$other": { ".validate": false }
+            }
+          },
+          "viewers": {
+            "$vid": {
+              ".write": "auth != null && root.child('members').child(auth.uid).val() === true",
+              ".validate": "newData.hasChildren(['ts', 'uid']) && newData.child('uid').val() === auth.uid && newData.child('ts').val() === now"
+            }
+          },
+          "settings": {
+            "pump_level": {
+              ".write": "auth != null && root.child('members').child(auth.uid).val() === true",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "auto_pump": {
+              ".write": "auth != null && root.child('members').child(auth.uid).val() === true",
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+    "fcmTokens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$key": {
+          ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).val() === true",
+          ".validate": "newData.hasChildren(['token', 'updatedAt']) && newData.child('token').isString() && newData.child('token').val().length < 4096"
+        }
+      }
+    }
+  }
+}

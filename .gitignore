@@ -1,2 +1,14 @@
 logs/
 servo_limits.json
+# Khoá và cấu hình riêng: KHÔNG đưa lên git
+firebase-key.json
+*-firebase-adminsdk-*.json
+firebase_config.json
+# model, môi trường, rác
+*.pt
+*.onnx
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

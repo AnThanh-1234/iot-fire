@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Servo">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Thử servo vòi phun</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --ink:#0f172a; --mute:#5b667a; --line:#e3e8ef;
+  --acc:#0e7490; --acc-ink:#ffffff; --acc-soft:#e0f2f7;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --track:#dbe2ea; --shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b1220; --card:#121b2d; --ink:#e7edf6; --mute:#93a0b5; --line:#22304a;
+  --acc:#22d3ee; --acc-ink:#04202a; --acc-soft:#0f2e3a;
+  --ok:#4ade80; --ok-soft:#0f2a1b; --warn:#fbbf24; --warn-soft:#2e2410; --bad:#f87171; --bad-soft:#341416;
+  --track:#26344d; --shadow:none;
+}}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --card:#121b2d; --ink:#e7edf6; --mute:#93a0b5; --line:#22304a;
+  --acc:#22d3ee; --acc-ink:#04202a; --acc-soft:#0f2e3a;
+  --ok:#4ade80; --ok-soft:#0f2a1b; --warn:#fbbf24; --warn-soft:#2e2410; --bad:#f87171; --bad-soft:#341416;
+  --track:#26344d; --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;margin:0 -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1;line-height:1.2}
+header small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
+.estop{border:0;border-radius:12px;background:var(--bad);color:#fff;font-weight:700;padding:10px 14px;font-size:14px;letter-spacing:.3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:var(--shadow)}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 .chip{margin-left:auto}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.bad{background:var(--bad-soft);color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.lbl{color:var(--mute);font-size:12px}
+.sub{color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
+.stat{background:var(--bg);border-radius:12px;padding:10px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:11px 12px;font-size:14.5px;font-weight:600;min-height:44px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.btn.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.45}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:10px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pad .btn{font-size:18px;padding:10px 0}
+.slider{margin:12px 0 4px}
+.slider .top{display:flex;justify-content:space-between;align-items:baseline}
+.slider .val{font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;accent-color:var(--acc);margin:2px 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.fields label{font-size:12.5px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.fields input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.badbox{background:var(--bad-soft);color:var(--bad);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.okbox{background:var(--ok-soft);color:var(--ok);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}
+td.r,th.r{text-align:right}
+pre{background:var(--bg);border-radius:12px;padding:10px;font-size:12px;line-height:1.45;overflow-x:auto;margin:10px 0 0;white-space:pre-wrap;word-break:break-word}
+.calib{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.calib button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px}
+.calib .v{font-weight:500;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.gauge{width:100%;height:auto;display:block;margin:2px 0 0}
+details summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:13.5px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:10px 14px;border-radius:12px;font-size:13.5px;max-width:calc(100% - 32px);opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>Thử servo vòi phun<small id="hdrSub">Đang kết nối…</small></h1>
+  <button class="estop" id="estop">DỪNG</button>
+</header>
+
+<!-- ĐO -->
+<section class="card">
+  <h2>Đo trực tiếp <span class="chip" id="modeChip">—</span></h2>
+  <div class="grid2">
+    <div class="stat">
+      <div class="lbl">Ngang (PAN) · chân 32</div>
+      <div class="big" id="panVal">—</div>
+      <svg class="gauge" viewBox="0 0 120 66" id="panGauge" aria-label="Góc PAN">
+        <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="var(--track)" stroke-width="8" stroke-linecap="round"/>
+        <line id="panNeedle" x1="60" y1="60" x2="60" y2="16" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="5" fill="var(--acc)"/>
+      </svg>
+    </div>
+    <div class="stat">
+      <div class="lbl">Dọc (TILT) · chân 33</div>
+      <div class="big" id="tiltVal">—</div>
+      <svg class="gauge" viewBox="0 0 120 66" aria-label="Góc TILT">
+        <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="var(--track)" stroke-width="8" stroke-linecap="round"/>
+        <line id="tiltNeedle" x1="60" y1="60" x2="60" y2="16" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="5" fill="var(--acc)"/>
+      </svg>
+    </div>
+  </div>
+  <div class="sub" id="pulseLine" style="margin-top:8px">Xung: —</div>
+  <div class="grid2" style="margin-top:10px">
+    <div class="stat"><div class="lbl">Nguồn Pi</div><div id="pwrVal" style="font-weight:700">—</div><div class="sub" id="pwrSub"></div></div>
+    <div class="stat"><div class="lbl">Nhiệt độ CPU</div><div id="tempVal" style="font-weight:700">—</div><div class="sub" id="tempSub"></div></div>
+  </div>
+  <div id="uvBox"></div>
+  <div class="btns"><button class="btn" id="measureBtn">Đo xung trên chân</button></div>
+  <div id="measureOut"></div>
+</section>
+
+<!-- ĐIỀU KHIỂN TAY -->
+<section class="card">
+  <h2>Điều khiển tay</h2>
+  <div class="slider">
+    <div class="top"><span class="lbl">Ngang (PAN)</span><span class="val" id="panSv">90°</span></div>
+    <input type="range" id="panSl" min="0" max="180" step="1" value="90">
+  </div>
+  <div class="slider">
+    <div class="top"><span class="lbl">Dọc (TILT)</span><span class="val" id="tiltSv">5°</span></div>
+    <input type="range" id="tiltSl" min="0" max="60" step="1" value="5">
+  </div>
+  <div class="slider">
+    <div class="top"><span class="lbl">Tốc độ quay tối đa</span><span class="val" id="spdSv">20°/s</span></div>
+    <input type="range" id="spdSl" min="5" max="90" step="5" value="20">
+  </div>
+  <div class="pad">
+    <span></span><button class="btn" data-nudge="0,2" aria-label="Lên">▲</button><span></span>
+    <button class="btn" data-nudge="-5,0" aria-label="Trái">◀</button>
+    <button class="btn" id="homeBtn" aria-label="Về giữa">⌂</button>
+    <button class="btn" data-nudge="5,0" aria-label="Phải">▶</button>
+    <span></span><button class="btn" data-nudge="0,-2" aria-label="Xuống">▼</button><span></span>
+  </div>
+  <p class="note">▲▼ đổi TILT ±2°, ◀▶ đổi PAN ±5°. Chiều "lên" thật phụ thuộc cách lắp servo, xem mục Hiệu chỉnh.</p>
+  <div class="btns">
+    <button class="btn" id="holdBtn">Giữ yên</button>
+    <button class="btn" id="releaseBtn">Tắt xung</button>
+  </div>
+</section>
+
+<!-- QUÉT THỬ -->
+<section class="card">
+  <h2>Quét thử liên tục <span class="chip" id="sweepChip">tắt</span></h2>
+  <div class="fields">
+    <label>PAN từ (°)<input type="number" inputmode="decimal" id="sw_pan_min" value="45"></label>
+    <label>PAN đến (°)<input type="number" inputmode="decimal" id="sw_pan_max" value="135"></label>
+    <label>TILT từ (°)<input type="number" inputmode="decimal" id="sw_tilt_min" value="0"></label>
+    <label>TILT đến (°)<input type="number" inputmode="decimal" id="sw_tilt_max" value="20"></label>
+    <label>Chu kỳ PAN (giây)<input type="number" inputmode="decimal" id="sw_pan_period" value="20"></label>
+    <label>Chu kỳ TILT (giây)<input type="number" inputmode="decimal" id="sw_tilt_period" value="12"></label>
+  </div>
+  <div class="sub" id="sweepPeak" style="margin-top:8px"></div>
+  <div class="btns">
+    <button class="btn pri" id="sweepBtn">Bắt đầu quét</button>
+    <button class="btn" id="sweepStop">Dừng, giữ yên</button>
+  </div>
+  <p class="note">Dạng sóng sin: chậm dần ở hai biên rồi mới đổi chiều, nên không giật. Nếu vẫn giật, xem ô "Nguồn Pi": báo sụt áp là do nguồn servo yếu.</p>
+</section>
+
+<!-- HIỆU CHỈNH -->
+<section class="card">
+  <h2>Hiệu chỉnh góc</h2>
+  <p class="note" style="margin-top:0">Dùng Điều khiển tay đưa vòi tới đúng vị trí, rồi bấm nút tương ứng để lưu góc hiện tại.</p>
+  <div class="calib" id="calibList"></div>
+  <div id="suggestOut"></div>
+  <details>
+    <summary>Giới hạn an toàn của app</summary>
+    <div class="fields" style="margin-top:10px">
+      <label>PAN nhỏ nhất<input type="number" inputmode="decimal" id="lim_pan_min"></label>
+      <label>PAN lớn nhất<input type="number" inputmode="decimal" id="lim_pan_max"></label>
+      <label>TILT nhỏ nhất<input type="number" inputmode="decimal" id="lim_tilt_min"></label>
+      <label>TILT lớn nhất<input type="number" inputmode="decimal" id="lim_tilt_max"></label>
+    </div>
+    <div class="btns"><button class="btn" id="limBtn">Lưu giới hạn</button><button class="btn" id="calibClear">Xoá điểm đã lưu</button></div>
+    <p class="note">App không bao giờ đưa servo ra ngoài khoảng này. Mặc định TILT 0–60° để không cấn cơ cấu.</p>
+  </details>
+</section>
+
+<!-- CHƯƠNG TRÌNH CHÍNH -->
+<section class="card">
+  <h2>Chương trình chính <span class="chip" id="trkChip">—</span></h2>
+  <p class="note" style="margin-top:0">Chạy <b>fire_tracker.py</b> (servo PWM phần cứng) <b>KHÔNG BƠM</b>. Khi nó chạy, app nhả servo và chỉ xem log.</p>
+  <div class="btns">
+    <button class="btn pri" id="trkStart">Chạy (không bơm)</button>
+    <button class="btn" id="trkStop">Dừng</button>
+  </div>
+  <pre id="trkLog">—</pre>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let S = null, dragging = 0, lastSend = 0, sendTimer = null, failCount = 0;
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
+async function api(path, body){
+  try{
+    const r = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+    const j = await r.json();
+    if(j.error){ toast(j.error); }
+    return j;
+  }catch(e){ toast("Mất kết nối với Pi"); return {error:String(e)}; }
+}
+const fmt = (v,d=0)=> (v==null||isNaN(v))?"—":Number(v).toFixed(d);
+function needle(el, ang){ // 0° trái, 180° phải
+  const a = Math.PI*(1 - Math.max(0,Math.min(180,ang))/180);
+  el.setAttribute("x2", (60+44*Math.cos(a)).toFixed(1)); el.setAttribute("y2", (60-44*Math.sin(a)).toFixed(1));
+}
+const MODE = {off:"tắt xung",hold:"đang giữ",goto:"đang quay",sweep:"đang quét",sweep_enter:"vào vị trí quét"};
+
+function render(){
+  if(!S) return;
+  const sv=S.servo, h=S.health||{}, trk=S.tracker||{};
+  $("dot").className="dot on";
+  $("hdrSub").textContent=(S.mock?"GIẢ LẬP · ":"")+"Pi "+S.server_time+(trk.running?" · chương trình chính đang chạy":"");
+  $("modeChip").textContent = trk.running ? "fire_tracker" : (MODE[sv.mode]||sv.mode);
+  $("modeChip").className = "chip"+(sv.mode==="off"&&!trk.running?" warn":"");
+  $("panVal").textContent = fmt(sv.pan,1)+"°"; $("tiltVal").textContent = fmt(sv.tilt,1)+"°";
+  needle($("panNeedle"), sv.pan); needle($("tiltNeedle"), sv.tilt);
+  if(S.sysfs && S.sysfs.pan){
+    const p=S.sysfs.pan,t=S.sysfs.tilt;
+    $("pulseLine").textContent = `Xung đang phát: PAN ${p.enable?fmt(p.pulse_ms,3)+" ms":"tắt"} · TILT ${t&&t.enable?fmt(t.pulse_ms,3)+" ms":"tắt"} · chu kỳ ${fmt(p.period_ms,1)} ms`;
+  } else {
+    const ms=a=>0.5+a/180*2;
+    $("pulseLine").textContent = sv.pwm_on ? `Xung (tính): PAN ${fmt(ms(sv.pan),3)} ms · TILT ${fmt(ms(sv.tilt),3)} ms · chu kỳ 20 ms` : "Xung: tắt";
+  }
+  // nguồn
+  if(h.error){ $("pwrVal").textContent="lỗi đọc"; $("pwrSub").textContent=h.error; }
+  else{
+    $("pwrVal").innerHTML = h.undervolt_now ? '<span style="color:var(--bad)">ĐANG SỤT ÁP</span>' : '<span style="color:var(--ok)">Đủ áp</span>';
+    $("pwrSub").textContent = (h.undervolt_since_boot?"Đã từng sụt áp từ lúc bật · ":"")+"lõi "+fmt(h.core_v,2)+" V · "+fmt(h.arm_mhz)+" MHz";
+    $("tempVal").textContent = fmt(h.temp_c,1)+" °C";
+    $("tempSub").textContent = h.temp_c>80?"Quá nóng, Pi sẽ tự giảm tốc":(h.temp_c>70?"Hơi nóng":"Bình thường");
+  }
+  const ev=S.uv_events||[];
+  $("uvBox").innerHTML = ev.length ? `<div class="badbox"><b>${ev.length} lần sụt áp</b> (gần nhất ${ev[ev.length-1].t}, lúc servo ${MODE[ev[ev.length-1].mode]||ev[ev.length-1].mode}). Servo giật gần như chắc chắn do nguồn: cấp nguồn rời 5–6 V ≥3 A cho servo, nối chung GND, thêm tụ 470–1000 µF.</div>` : "";
+  // đo xung
+  const m=S.measure;
+  if(m){
+    if(m.error) $("measureOut").innerHTML=`<div class="warnbox">${m.error}</div>`;
+    else{
+      const row=(n,k)=>{const x=m[k];const d=x.angle_est-x.angle_cmd;return `<tr><td>${n}</td><td class="r">${fmt(x.pulse_ms,2)} ms</td><td class="r">${fmt(x.angle_est,1)}°</td><td class="r">${fmt(x.angle_cmd,1)}°</td><td class="r" style="color:${Math.abs(d)>6?'var(--bad)':'var(--ok)'}">${d>0?"+":""}${fmt(d,1)}°</td></tr>`;};
+      const dead = ["pan","tilt"].filter(k=>m[k].high_pct<0.5);
+      $("measureOut").innerHTML=`<table style="margin-top:10px"><tr><th>${m.t}</th><th class="r">Xung đo</th><th class="r">Góc đo</th><th class="r">Lệnh</th><th class="r">Lệch</th></tr>${row("PAN","pan")}${row("TILT","tilt")}</table>
+        <p class="note">Đo bằng ${m.samples} lần lấy mẫu mức điện trên chân${m.seconds?` trong ${m.seconds} s`:""}; sai số khoảng ±5°, chỉ để kiểm tra chân có phát xung.</p>`
+        + (dead.length?`<div class="badbox">Không thấy xung trên ${dead.map(k=>k.toUpperCase()).join(", ")}.</div>`:`<div class="okbox">Cả hai chân đều có xung. Nếu servo vẫn đứng im: kiểm tra dây cắm chân 32/33, nguồn đỏ/nâu của servo.</div>`);
+    }
+  }
+  // tay
+  const L=sv.limits;
+  for(const [id,k] of [["panSl","pan"],["tiltSl","tilt"]]){
+    const el=$(id); el.min=L[k+"_min"]; el.max=L[k+"_max"];
+    if(!dragging){ el.value = Math.round(sv.mode==="sweep"?sv[k]:sv.target[k==="pan"?0:1]); }
+  }
+  $("panSv").textContent=$("panSl").value+"°"; $("tiltSv").textContent=$("tiltSl").value+"°";
+  // quét
+  $("sweepChip").textContent = sv.mode==="sweep"?"đang chạy":(sv.mode==="sweep_enter"?"vào vị trí":"tắt");
+  $("sweepChip").className = "chip"+(sv.mode.startsWith("sweep")?" ok":"");
+  // hiệu chỉnh
+  const c=S.calib||{}, labs=S.calib_labels||{};
+  const cl=$("calibList");
+  if(!cl.dataset.built){
+    cl.innerHTML=Object.entries(labs).map(([k,l])=>`<button class="btn" data-calib="${k}"><span>${l}</span><span class="v" id="cv_${k}">chưa lưu</span></button>`).join("");
+    cl.dataset.built=1;
+    cl.querySelectorAll("[data-calib]").forEach(b=>b.onclick=async()=>{ const r=await api("/api/calib",{key:b.dataset.calib}); if(r.ok) toast("Đã lưu: "+labs[b.dataset.calib]); poll(); });
+  }
+  for(const k in labs){ const e=$("cv_"+k); if(e) e.textContent = c[k]? (k.startsWith("tilt")?`TILT ${fmt(c[k].tilt,1)}°`:`PAN ${fmt(c[k].pan,1)}°`) : "chưa lưu"; }
+  const sg=S.suggest||{}, cs=sg.constants||{};
+  const lines=Object.entries(cs).map(([k,v])=>`${k} = ${v}`);
+  $("suggestOut").innerHTML = (sg.notes||[]).map(n=>`<div class="${/sát đầu|NGOÀI/.test(n)?'warnbox':'okbox'}">${n}</div>`).join("")
+    + (lines.length?`<pre># Gợi ý cho fire_tracker.py (chưa sửa code)\n${lines.join("\n")}</pre>`:"");
+  for(const k of ["pan_min","pan_max","tilt_min","tilt_max"]){ const e=$("lim_"+k); if(document.activeElement!==e) e.value=L[k]; }
+  // tracker
+  $("trkChip").textContent = trk.running?"đang chạy":"đã dừng";
+  $("trkChip").className = "chip "+(trk.running?"ok":"");
+  $("trkLog").textContent = (trk.tail&&trk.tail.length)? trk.tail.join("\n") : "Chưa có log.";
+  $("trkStart").disabled = !!trk.running; $("trkStop").disabled = !trk.running;
+  document.querySelectorAll("[data-nudge],#homeBtn,#holdBtn,#sweepBtn,#measureBtn,#panSl,#tiltSl").forEach(b=>b.disabled=!!trk.running);
+  updatePeak();
+}
+
+async function poll(){
+  try{
+    const r = await fetch("/api/state",{cache:"no-store"}); S = await r.json(); failCount=0; render();
+  }catch(e){
+    if(++failCount>1){ $("dot").className="dot off"; $("hdrSub").textContent="Mất kết nối với Pi"; }
+  }
+}
+setInterval(poll, 600); poll();
+
+// thanh trượt -> gửi lệnh quay (giới hạn 6 lần/giây)
+function sendGoto(){
+  clearTimeout(sendTimer);
+  const go=()=>{ lastSend=Date.now(); api("/api/goto",{pan:+$("panSl").value,tilt:+$("tiltSl").value,speed:+$("spdSl").value}); };
+  const wait=160-(Date.now()-lastSend);
+  if(wait<=0) go(); else sendTimer=setTimeout(go,wait);
+}
+for(const id of ["panSl","tiltSl"]){
+  const el=$(id);
+  el.addEventListener("input",()=>{ dragging=Date.now(); $("panSv").textContent=$("panSl").value+"°"; $("tiltSv").textContent=$("tiltSl").value+"°"; sendGoto(); });
+  el.addEventListener("change",()=>{ sendGoto(); setTimeout(()=>{ if(Date.now()-dragging>700) dragging=0; },800); });
+  el.addEventListener("pointerup",()=>setTimeout(()=>dragging=0,900));
+}
+$("spdSl").addEventListener("input",()=>$("spdSv").textContent=$("spdSl").value+"°/s");
+document.querySelectorAll("[data-nudge]").forEach(b=>b.onclick=()=>{ const [dp,dt]=b.dataset.nudge.split(",").map(Number); api("/api/nudge",{dpan:dp,dtilt:dt,speed:+$("spdSl").value}); });
+$("homeBtn").onclick=()=>api("/api/home",{speed:+$("spdSl").value});
+$("holdBtn").onclick=()=>api("/api/hold");
+$("releaseBtn").onclick=async()=>{ await api("/api/release"); toast("Đã tắt xung servo"); };
+$("estop").onclick=async()=>{ await api("/api/estop"); toast("ĐÃ DỪNG: tắt xung servo, dừng chương trình chính"); poll(); };
+$("measureBtn").onclick=async()=>{ const b=$("measureBtn"); b.disabled=true; b.textContent="Đang đo…"; await api("/api/measure"); b.textContent="Đo xung trên chân"; b.disabled=false; poll(); };
+
+const SW=["pan_min","pan_max","tilt_min","tilt_max","pan_period","tilt_period"];
+try{ const saved=JSON.parse(localStorage.getItem("sweep")||"null"); if(saved) SW.forEach(k=>{ if(saved[k]!=null) $("sw_"+k).value=saved[k]; }); }catch(e){}
+function updatePeak(){
+  const v=k=>+$("sw_"+k).value;
+  const pp=Math.PI*Math.abs(v("pan_max")-v("pan_min"))/Math.max(1,v("pan_period"));
+  const tp=Math.PI*Math.abs(v("tilt_max")-v("tilt_min"))/Math.max(1,v("tilt_period"));
+  $("sweepPeak").textContent=`Tốc độ lớn nhất: PAN ${pp.toFixed(1)}°/s · TILT ${tp.toFixed(1)}°/s`+(pp>40||tp>40?" (nhanh, dễ giật nếu nguồn yếu)":"");
+}
+SW.forEach(k=>$("sw_"+k).addEventListener("input",updatePeak)); updatePeak();
+$("sweepBtn").onclick=async()=>{
+  const body={}; SW.forEach(k=>body[k]=+$("sw_"+k).value);
+  try{ localStorage.setItem("sweep",JSON.stringify(body)); }catch(e){}
+  const r=await api("/api/sweep",body); if(r.ok) toast("Bắt đầu quét"); poll();
+};
+$("sweepStop").onclick=()=>api("/api/hold");
+$("limBtn").onclick=async()=>{ const b={}; ["pan_min","pan_max","tilt_min","tilt_max"].forEach(k=>b[k]=+$("lim_"+k).value); const r=await api("/api/limits",b); if(r.ok) toast("Đã lưu giới hạn"); poll(); };
+$("calibClear").onclick=async()=>{ if(confirm("Xoá mọi điểm hiệu chỉnh đã lưu?")){ await api("/api/calib",{key:"_clear"}); poll(); } };
+$("trkStart").onclick=async()=>{ const r=await api("/api/tracker",{action:"start"}); toast(r.out||"Đã gửi lệnh"); poll(); };
+$("trkStop").onclick=async()=>{ const b=$("trkStop"); b.disabled=true; b.textContent="Đang dừng…"; const r=await api("/api/tracker",{action:"stop"}); b.textContent="Dừng"; toast(r.out||"Đã dừng"); poll(); };
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Vòi phun chữa cháy</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="firebase-config.js"></script>
+</head>
+<body>
+
+<!-- ĐĂNG NHẬP -->
+<section id="login" class="screen" hidden>
+  <form id="loginForm" class="login-card">
+    <img src="icon.svg" alt="" width="56" height="56">
+    <h1>Vòi phun chữa cháy</h1>
+    <p class="muted">Đăng nhập bằng tài khoản đã được cấp quyền.</p>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Đăng nhập</button>
+    <button id="forgotPw" class="btn ghost small" type="button">Quên mật khẩu?</button>
+    <p id="loginErr" class="err" role="alert"></p>
+    <p id="loginMsg" class="muted small" role="status"></p>
+    <p id="emuNote" class="muted small" hidden>Đang chạy với Firebase Emulator (máy cục bộ).</p>
+  </form>
+</section>
+
+<!-- CHƯA CẤU HÌNH -->
+<section id="setup" class="screen" hidden>
+  <div class="login-card">
+    <h1>Chưa cấu hình Firebase</h1>
+    <p>Điền thông tin dự án vào <code>firebase-config.js</code> rồi tải lại trang. Xem hướng dẫn trong <code>webapp/README.md</code>.</p>
+  </div>
+</section>
+
+<!-- BẢNG ĐIỀU KHIỂN -->
+<section id="main" hidden>
+  <header class="top">
+    <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><div>
+      <div id="devName" class="dev-name">Vòi phun</div>
+      <div class="conn"><span id="connDot" class="dot"></span><span id="connText">Đang kết nối…</span></div>
+    </div></div>
+    <span id="stateBadge" class="badge">–</span>
+    <button id="logout" class="btn ghost small">Đăng xuất</button>
+  </header>
+
+  <div id="alarmBar" class="alarm-bar" hidden>
+    <div class="alarm-text"><strong id="alarmTitle"></strong><span id="alarmSub"></span></div>
+    <div class="meter" id="alarmMeterWrap" hidden><div id="alarmMeter"></div></div>
+  </div>
+
+  <main class="layout">
+    <section class="cam-col">
+      <div class="cam">
+        <img id="live" alt="Hình trực tiếp từ camera trên vòi">
+        <div id="camEmpty" class="cam-empty">Đang chờ hình từ camera…</div>
+        <div class="cam-tags"><span id="liveAge" class="tag">–</span><span id="pumpTag" class="tag pump" hidden>💧 ĐANG PHUN</span></div>
+      </div>
+      <p class="muted small">Ảnh do Pi vẽ sẵn: khung xanh lá là lửa đang bám, khung đỏ là đã khoá mục tiêu. Khung vàng là vùng không xoay, khung xanh dương là vùng khoá. Hình gửi khoảng 2 khung/giây và chỉ gửi khi có người mở trang.</p>
+
+      <div class="card">
+        <h2>Hướng vòi (nhìn từ trên xuống)</h2>
+        <svg id="radar" class="radar" viewBox="0 0 300 172" role="img" aria-label="Góc servo ngang, hướng lửa và các chỗ từng có lửa">
+          <path class="r-arc" d="M20 150 A130 130 0 0 1 280 150 Z"/>
+          <path class="r-arc2" d="M85 150 A65 65 0 0 1 215 150"/>
+          <g id="rTicks"></g>
+          <path id="rFov" class="r-fov" d=""/>
+          <g id="rHot"></g>
+          <line id="rTarget" class="r-target" x1="150" y1="150" x2="150" y2="20"/>
+          <line id="rNeedle" class="r-needle" x1="150" y1="150" x2="150" y2="20"/>
+          <circle id="rFire" class="r-fire" r="7" cx="-20" cy="-20"/>
+          <circle cx="150" cy="150" r="5" class="r-hub"/>
+        </svg>
+        <div class="legend small">
+          <span><i class="lg needle"></i>vòi đang chỉ</span><span><i class="lg target"></i>góc đích</span>
+          <span><i class="lg fire"></i>lửa</span><span><i class="lg hot"></i>chỗ từng có lửa</span>
+        </div>
+        <div class="tilt-row small"><span>TILT</span><div class="tilt-bar"><div id="tiltFill"></div><b id="tiltMark"></b></div><output id="tiltOut">–</output></div>
+      </div>
+
+      <div class="card">
+        <h2>Nhật ký trên Pi</h2>
+        <pre id="log" class="log">Chưa có nhật ký (chỉ gửi khi có người đang xem).</pre>
+      </div>
+
+      <div class="card">
+        <h2>Lịch sử sự cố</h2>
+        <ul id="incidents" class="incidents"><li class="muted">Chưa có sự cố nào.</li></ul>
+      </div>
+    </section>
+
+    <section class="ctl-col">
+      <div class="card">
+        <h2>Chế độ</h2>
+        <div class="seg3">
+          <button class="btn" data-cmd="auto" id="bAuto">Tự động</button>
+          <button class="btn" data-cmd="manual" id="bManual">Điều khiển tay</button>
+          <button class="btn" data-cmd="estop" id="bStop">Dừng</button>
+        </div>
+        <label class="switch"><input id="autoPump" type="checkbox"><span class="sw"></span>
+          <span><b>Tự phun khi khoá mục tiêu</b><br><span class="muted small">Chỉ dùng ở chế độ tự động. Tắt thì vòi chỉ xoay theo lửa, không phun.</span></span></label>
+        <button class="btn danger wide" data-cmd="estop">DỪNG KHẨN: tắt bơm, servo đứng yên</button>
+        <p id="modeNote" class="muted small"></p>
+      </div>
+
+      <div class="card">
+        <h2>Độ mạnh của vòi</h2>
+        <div class="seg3" role="radiogroup" aria-label="Độ mạnh">
+          <button class="btn lvl" data-level="30" role="radio">Nhẹ</button>
+          <button class="btn lvl" data-level="65" role="radio">Vừa</button>
+          <button class="btn lvl" data-level="100" role="radio">Mạnh</button>
+        </div>
+        <div class="slider-row">
+          <input id="level" type="range" min="10" max="100" step="5" value="100" aria-label="Độ mạnh (%)">
+          <output id="levelOut">100%</output>
+        </div>
+        <p id="levelNote" class="muted small">Bơm nối qua relay chỉ có bật/tắt. Khi dưới 100%, vòi phun ngắt quãng theo chu kỳ 2 giây, ví dụ 30% là phun 0,6 giây rồi nghỉ 1,4 giây. Mức này áp dụng cho cả chế độ tự động và chế độ tay.</p>
+      </div>
+
+      <div class="card" id="manualCard">
+        <h2>Điều khiển tay</h2>
+        <p id="manualHint" class="hint">Bấm “Điều khiển tay” ở trên để xoay vòi và phun.</p>
+        <div class="pad-wrap">
+          <div class="pad">
+            <span></span><button class="btn jog" data-j="0,1" aria-label="TILT tăng">▲</button><span></span>
+            <button class="btn jog" data-j="-1,0" aria-label="PAN giảm">◀</button>
+            <button class="btn jog" data-j="home" aria-label="Về góc ban đầu">⌂</button>
+            <button class="btn jog" data-j="1,0" aria-label="PAN tăng">▶</button>
+            <span></span><button class="btn jog" data-j="0,-1" aria-label="TILT giảm">▼</button><span></span>
+          </div>
+          <label class="step">Bước PAN
+            <select id="step"><option value="2">2°</option><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option></select>
+            <span class="muted small">TILT: 1°/lần</span>
+          </label>
+        </div>
+        <div class="axis"><label for="panS">PAN</label><input id="panS" type="range" min="0" max="180" step="1"><output id="panSOut">–</output></div>
+        <div class="axis"><label for="tiltS">TILT</label><input id="tiltS" type="range" min="0" max="10" step="0.5"><output id="tiltSOut">–</output></div>
+        <button id="spray" class="spray" type="button">GIỮ ĐỂ PHUN</button>
+        <p class="muted small">Nhả tay là ngừng phun. Nếu mất mạng, bơm tự tắt sau tối đa 1,5 giây. Mỗi lần phun liên tục được tối đa 15 giây, sau đó bơm nghỉ 3 giây.</p>
+      </div>
+
+      <div class="card">
+        <h2>Thông số</h2>
+        <div class="rows" id="params">
+          <div><span>Lửa (AI)</span><b id="pFire">–</b></div>
+          <div><span>Khoá mục tiêu</span><b class="lockcell"><span class="lockbar"><i id="pLockBar"></i></span><span id="pLock">–</span></b></div>
+          <div><span>Hướng lửa (PAN / TILT)</span><b id="pFireDir">–</b></div>
+          <div><span>Servo PAN: hiện tại → đích</span><b id="pPan">–</b></div>
+          <div><span>Servo TILT: hiện tại → đích</span><b id="pTilt">–</b></div>
+          <div><span>Pha tìm lửa</span><b id="pPhase">–</b></div>
+          <div><span>Bơm</span><b id="pPump">–</b></div>
+          <div><span>Camera / AI</span><b id="pFps">–</b></div>
+          <div><span>Model</span><b id="pModel">–</b></div>
+          <div><span>Servo</span><b id="pServo">–</b></div>
+          <div><span>CPU · chạy được</span><b id="pSys">–</b></div>
+          <div><span>Người đang xem</span><b id="pViewers">–</b></div>
+        </div>
+        <p class="muted small">Chỗ từng có lửa: <span id="pHot">–</span></p>
+      </div>
+
+      <div class="card">
+        <h2>Thông báo</h2>
+        <p id="notifStatus" class="small">–</p>
+        <div class="seg2">
+          <button id="notifOn" class="btn primary">Bật thông báo trên máy này</button>
+          <button id="notifOff" class="btn" hidden>Tắt</button>
+        </div>
+        <p class="muted small">Báo khi AI thấy lửa liên tục 5 giây. Mỗi đám cháy chỉ báo một lần, và có thêm một tin “đã hết lửa” khi lửa tắt. Trên iPhone, cần “Thêm vào MH chính” rồi mở trang từ biểu tượng đó (iOS 16.4 trở lên).</p>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

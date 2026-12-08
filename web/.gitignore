@@ -1,0 +1,17 @@
+# KHÔNG BAO GIỜ đưa lên git
+firebase-key.json
+*-firebase-adminsdk-*.json
+firebase_config.json
+# model, log, môi trường
+*.pt
+*.onnx
+*.part
+logs/
+servo_limits.json
+servo_trace_*.txt
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+webapp/*.log
+webapp/.firebase/
