@@ -1,0 +1,13 @@
+{
+  "_ghi_chu": "Chép thành firebase_config.json (cạnh fire_tracker.py) rồi điền theo webapp/README.md. firebase-key.json đặt cùng thư mục, KHÔNG gửi cho ai.",
+  "database_url": "https://TEN-DU-AN-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "project_id": "TEN-DU-AN",
+  "credentials": "firebase-key.json",
+  "device_id": "turret1",
+  "app_url": "https://TEN-DU-AN.web.app",
+  "fcm": true,
+  "live_fps": 2,
+  "live_width": 320,
+  "live_quality": 60,
+  "alarm": { "confirm_s": 5, "gap_s": 1, "min_ratio": 0.7, "clear_s": 30, "adopt_s": 300 }
+}

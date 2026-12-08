@@ -1,0 +1,2 @@
+# Trên Pi: OpenCV, numpy, gpiozero cài bằng apt (scripts/install-pi.sh). Trên máy tính: thêm opencv-python-headless numpy
+firebase-admin>=6.2
